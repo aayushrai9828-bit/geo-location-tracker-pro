@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="GeoLocator Pro - Real-time Geolocation Tracker | BTech Project by Aayush Rai, IILM University" />
+  <title>GeoLocator Pro</title>
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ──────────────────────────────────────────────
+       CSS VARIABLES & RESET
+    ────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0a0e17;
+      --bg2:       #111827;
+      --surface:   #161d2e;
+      --border:    #1f2d4a;
+      --accent:    #00e5ff;
+      --accent2:   #7b61ff;
+      --success:   #00f5a0;
+      --warning:   #ffb347;
+      --danger:    #ff4f6b;
+      --text:      #e2e8f0;
+      --muted:     #64748b;
+      --font-head: 'Syne', sans-serif;
+      --font-mono: 'Space Mono', monospace;
+      --radius:    12px;
+      --glow:      0 0 24px rgba(0,229,255,0.18);
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: var(--font-mono);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ──────────────────────────────────────────────
+       ANIMATED GRID BACKGROUND
+    ────────────────────────────────────────────── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ──────────────────────────────────────────────
+       LAYOUT WRAPPER
+    ────────────────────────────────────────────── */
+    .app {
+      position: relative;
+      z-index: 1;
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 24px 16px 48px;
+    }
+
+    /* ──────────────────────────────────────────────
+       HEADER
+    ────────────────────────────────────────────── */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 32px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .logo-area {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .logo-icon {
+      width: 48px;
+      height: 48px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.4rem;
+      color: #000;
+      box-shadow: var(--glow);
+      flex-shrink: 0;
+    }
+
+    .logo-text h1 {
+      font-family: var(--font-head);
+      font-size: 1.5rem;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      color: #fff;
+    }
+
+    .logo-text p {
+      font-size: 0.7rem;
+      color: var(--muted);
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+
+    /* Live indicator */
+    .live-badge {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: rgba(0,245,160,0.08);
+      border: 1px solid rgba(0,245,160,0.25);
+      border-radius: 99px;
+      padding: 6px 14px;
+      font-size: 0.72rem;
+      color: var(--success);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      background: var(--success);
+      border-radius: 50%;
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%       { opacity: 0.4; transform: scale(0.7); }
+    }
+
+    /* ──────────────────────────────────────────────
+       MAIN GRID
+    ────────────────────────────────────────────── */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 780px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+
+    /* ──────────────────────────────────────────────
+       CARDS / PANELS
+    ────────────────────────────────────────────── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+
+    .card-title {
+      font-family: var(--font-head);
+      font-size: 0.75rem;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-title i { color: var(--accent); font-size: 0.85rem; }
+
+    /* ──────────────────────────────────────────────
+       SIDE PANEL
+    ────────────────────────────────────────────── */
+    .side-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* ──────────────────────────────────────────────
+       CONTROL BUTTONS
+    ────────────────────────────────────────────── */
+    .btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      width: 100%;
+      padding: 13px 16px;
+      border: none;
+      border-radius: 10px;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+      letter-spacing: 0.5px;
+    }
+
+    .btn:active { transform: scale(0.97); }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), #0099cc);
+      color: #000;
+      box-shadow: 0 0 20px rgba(0,229,255,0.25);
+    }
+
+    .btn-primary:hover { box-shadow: 0 0 30px rgba(0,229,255,0.45); }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-ghost:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .btn-share {
+      background: linear-gradient(135deg, var(--accent2), #5e3fba);
+      color: #fff;
+      box-shadow: 0 0 20px rgba(123,97,255,0.25);
+    }
+
+    .btn-share:hover { box-shadow: 0 0 30px rgba(123,97,255,0.45); }
+
+    .btn-watch {
+      background: linear-gradient(135deg, var(--warning), #e0882a);
+      color: #000;
+    }
+
+    .btn-watch.active {
+      background: linear-gradient(135deg, var(--danger), #cc1a35);
+      color: #fff;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* ──────────────────────────────────────────────
+       DATA STATS
+    ────────────────────────────────────────────── */
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .stat-item {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 12px;
+    }
+
+    .stat-label {
+      font-size: 0.62rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 6px;
+    }
+
+    .stat-value {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--accent);
+      word-break: break-all;
+      min-height: 20px;
+      font-family: var(--font-mono);
+    }
+
+    .stat-value.muted { color: var(--muted); font-size: 0.8rem; }
+
+    /* ──────────────────────────────────────────────
+       ACCURACY BAR
+    ────────────────────────────────────────────── */
+    .accuracy-wrap { margin-top: 4px; }
+
+    .accuracy-bar-bg {
+      height: 6px;
+      background: var(--border);
+      border-radius: 99px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+
+    .accuracy-bar-fill {
+      height: 100%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, var(--success), var(--accent));
+      width: 0%;
+      transition: width 0.6s ease;
+    }
+
+    /* ──────────────────────────────────────────────
+       MAP CONTAINER
+    ────────────────────────────────────────────── */
+    .map-wrap {
+      position: relative;
+      border-radius: var(--radius);
+      overflow: hidden;
+      border: 1px solid var(--border);
+      height: 480px;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+      background: var(--bg2);
+    }
+
+    /* Map overlay zoom controls */
+    .map-controls {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 999;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .map-btn {
+      width: 36px;
+      height: 36px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 0.9rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+    }
+
+    .map-btn:hover {
+      background: var(--accent);
+      color: #000;
+      border-color: var(--accent);
+    }
+
+    /* Loading overlay */
+    .map-loading {
+      position: absolute;
+      inset: 0;
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      z-index: 998;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .map-loading.hidden { display: none; }
+
+    .spinner {
+      width: 36px;
+      height: 36px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ──────────────────────────────────────────────
+       HISTORY LOG
+    ────────────────────────────────────────────── */
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 180px;
+      overflow-y: auto;
+    }
+
+    .history-list::-webkit-scrollbar { width: 4px; }
+    .history-list::-webkit-scrollbar-track { background: var(--bg); }
+    .history-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+
+    .history-item {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      animation: fadeSlide 0.3s ease;
+    }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .history-dot {
+      width: 8px;
+      height: 8px;
+      background: var(--accent);
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .history-text { font-size: 0.7rem; color: var(--muted); line-height: 1.5; }
+    .history-text strong { color: var(--text); font-size: 0.72rem; }
+
+    .empty-history {
+      font-size: 0.75rem;
+      color: var(--muted);
+      text-align: center;
+      padding: 20px;
+    }
+
+    /* ──────────────────────────────────────────────
+       TOAST NOTIFICATION
+    ────────────────────────────────────────────── */
+    #toast {
+      position: fixed;
+      bottom: 28px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: 10px;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.8rem;
+      z-index: 9999;
+      min-width: 260px;
+      max-width: 380px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+      transition: transform 0.3s ease, opacity 0.3s ease;
+      opacity: 0;
+    }
+
+    #toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+
+    #toast.success { border-left-color: var(--success); }
+    #toast.error   { border-left-color: var(--danger); }
+    #toast.info    { border-left-color: var(--accent2); }
+
+    #toast i { font-size: 1rem; }
+    #toast.success i { color: var(--success); }
+    #toast.error   i { color: var(--danger); }
+    #toast.info    i { color: var(--accent2); }
+
+    /* ──────────────────────────────────────────────
+       FOOTER
+    ────────────────────────────────────────────── */
+    footer {
+      margin-top: 32px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+
+    footer strong { color: var(--text); }
+
+    /* Leaflet dark mode overrides */
+    .leaflet-tile { filter: brightness(0.7) saturate(0.5) hue-rotate(180deg); }
+    .leaflet-container { background: var(--bg2) !important; }
+    .leaflet-popup-content-wrapper { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 10px !important; }
+    .leaflet-popup-tip { background: var(--surface); }
+
+    /* Responsive */
+    @media (max-width: 500px) {
+      .stat-grid { grid-template-columns: 1fr; }
+      .map-wrap  { height: 340px; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ── HEADER ── -->
+  <header>
+    <div class="logo-area">
+      <div class="logo-icon"><i class="fas fa-map-marker-alt"></i></div>
+      <div class="logo-text">
+        <h1>GeoLocator Pro</h1>
+        <p>BTech Project · IILM University · 2026</p>
+      </div>
+    </div>
+    <div class="live-badge"><div class="live-dot"></div> System Online</div>
+  </header>
+
+  <!-- ── MAIN GRID ── -->
+  <div class="main-grid">
+
+    <!-- ── SIDE PANEL ── -->
+    <div class="side-panel">
+
+      <!-- Controls -->
+      <div class="card">
+        <div class="card-title"><i class="fas fa-sliders-h"></i> Controls</div>
+        <div class="btn-group">
+          <button class="btn btn-primary" id="locateBtn">
+            <i class="fas fa-crosshairs"></i> Find My Location
+          </button>
+          <button class="btn btn-watch" id="watchBtn">
+            <i class="fas fa-satellite-dish"></i> Start Live Tracking
+          </button>
+          <button class="btn btn-share" id="shareBtn" disabled>
+            <i class="fas fa-share-nodes"></i> Share Location Link
+          </button>
+          <button class="btn btn-ghost" id="resetBtn">
+            <i class="fas fa-rotate-left"></i> Reset
+          </button>
+        </div>
+      </div>
+
+      <!-- Stats -->
+      <div class="card">
+        <div class="card-title"><i class="fas fa-chart-simple"></i> Location Data</div>
+        <div class="stat-grid">
+          <div class="stat-item">
+            <div class="stat-label">Latitude</div>
+            <div class="stat-value muted" id="statLat">—</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-label">Longitude</div>
+            <div class="stat-value muted" id="statLon">—</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-label">Accuracy</div>
+            <div class="stat-value muted" id="statAcc">—</div>
+            <div class="accuracy-wrap">
+              <div class="accuracy-bar-bg">
+                <div class="accuracy-bar-fill" id="accBar"></div>
+              </div>
+            </div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-label">Altitude</div>
+            <div class="stat-value muted" id="statAlt">—</div>
+          </div>
+          <div class="stat-item" style="grid-column: span 2;">
+            <div class="stat-label">Last Updated</div>
+            <div class="stat-value muted" id="statTime">—</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- History -->
+      <div class="card">
+        <div class="card-title"><i class="fas fa-clock-rotate-left"></i> Location History</div>
+        <div class="history-list" id="historyList">
+          <div class="empty-history">No history yet. Locate to begin.</div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ── MAP PANEL ── -->
+    <div style="display:flex; flex-direction:column; gap:20px;">
+      <div class="map-wrap">
+        <div class="map-loading" id="mapLoading">
+          <div class="spinner"></div>
+          <span>Acquiring GPS signal…</span>
+        </div>
+        <div id="map"></div>
+        <div class="map-controls">
+          <button class="map-btn" id="zoomInBtn"  title="Zoom In"><i class="fas fa-plus"></i></button>
+          <button class="map-btn" id="zoomOutBtn" title="Zoom Out"><i class="fas fa-minus"></i></button>
+          <button class="map-btn" id="recenterBtn" title="Recenter"><i class="fas fa-expand"></i></button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── FOOTER ── -->
+  <footer>
+    <span>GeoLocator Pro · Web Technology Project · <strong>Aayush Rai (CS-23411113)</strong></span>
+    <span>Supervised by <strong>Dr. Pankaj Kapoor</strong> · IILM University, Greater Noida</span>
+    <span id="footerYear"></span>
+  </footer>
+
+</div>
+
+<!-- ── TOAST ── -->
+<div id="toast"><i id="toastIcon" class="fas fa-check-circle"></i><span id="toastMsg">Done</span></div>
+
+<!-- ── LEAFLET JS ── -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+
+<script>
+/* ─────────────────────────────────────────────
+   GEOLOCATOR PRO — script.js
+   Author : Aayush Rai (CS-23411113), IILM University
+   Supervisor: Dr. Pankaj Kapoor
+───────────────────────────────────────────── */
+
+/* ── State ── */
+let map, marker, accuracyCircle, watchId = null;
+let currentLatLng = null;
+const history = [];
+
+/* ── DOM refs ── */
+const locateBtn  = document.getElementById('locateBtn');
+const watchBtn   = document.getElementById('watchBtn');
+const shareBtn   = document.getElementById('shareBtn');
+const resetBtn   = document.getElementById('resetBtn');
+const zoomInBtn  = document.getElementById('zoomInBtn');
+const zoomOutBtn = document.getElementById('zoomOutBtn');
+const recenterBtn= document.getElementById('recenterBtn');
+const statLat    = document.getElementById('statLat');
+const statLon    = document.getElementById('statLon');
+const statAcc    = document.getElementById('statAcc');
+const statAlt    = document.getElementById('statAlt');
+const statTime   = document.getElementById('statTime');
+const accBar     = document.getElementById('accBar');
+const historyList= document.getElementById('historyList');
+const mapLoading = document.getElementById('mapLoading');
+
+/* ── Footer year ── */
+document.getElementById('footerYear').textContent = `© ${new Date().getFullYear()}`;
+
+/* ── Init Leaflet map ── */
+function initMap(lat, lon) {
+  if (!map) {
+    map = L.map('map', { zoomControl: false, attributionControl: false }).setView([lat, lon], 15);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+    }).addTo(map);
+  } else {
+    map.setView([lat, lon], 15);
+  }
+}
+
+/* ── Custom marker icon ── */
+const pulseIcon = L.divIcon({
+  className: '',
+  html: `<div style="
+    width:18px;height:18px;
+    background:radial-gradient(circle,#00e5ff 0%,rgba(0,229,255,0.1) 100%);
+    border:2.5px solid #00e5ff;
+    border-radius:50%;
+    box-shadow:0 0 14px rgba(0,229,255,0.7);
+  "></div>`,
+  iconSize: [18, 18],
+  iconAnchor: [9, 9],
+});
+
+/* ── Update stats panel ── */
+function updateStats(pos) {
+  const { latitude: lat, longitude: lon, accuracy, altitude } = pos.coords;
+  const now = new Date();
+
+  currentLatLng = [lat, lon];
+  shareBtn.disabled = false;
+
+  statLat.textContent  = lat.toFixed(6);
+  statLon.textContent  = lon.toFixed(6);
+  statAcc.textContent  = `±${Math.round(accuracy)} m`;
+  statAlt.textContent  = altitude !== null ? `${Math.round(altitude)} m` : 'N/A';
+  statTime.textContent = now.toLocaleTimeString();
+
+  statLat.classList.remove('muted');
+  statLon.classList.remove('muted');
+  statAcc.classList.remove('muted');
+  statTime.classList.remove('muted');
+
+  /* Accuracy bar: scale 0–500m, 500m = 0% good, 0m = 100% good */
+  const pct = Math.max(0, Math.min(100, 100 - (accuracy / 5)));
+  accBar.style.width = pct + '%';
+
+  /* History */
+  addHistory(lat, lon, now);
+}
+
+/* ── Add history entry ── */
+function addHistory(lat, lon, time) {
+  history.unshift({ lat, lon, time });
+  if (history.length > 8) history.pop();
+
+  historyList.innerHTML = history.map(h => `
+    <div class="history-item">
+      <div class="history-dot"></div>
+      <div class="history-text">
+        <strong>${h.lat.toFixed(5)}, ${h.lon.toFixed(5)}</strong><br>
+        ${h.time.toLocaleTimeString()}
+      </div>
+    </div>
+  `).join('');
+}
+
+/* ── Place / update marker ── */
+function placeMarker(lat, lon, accuracy) {
+  initMap(lat, lon);
+  mapLoading.classList.add('hidden');
+
+  if (marker) marker.remove();
+  if (accuracyCircle) accuracyCircle.remove();
+
+  accuracyCircle = L.circle([lat, lon], {
+    radius: accuracy,
+    color: '#00e5ff',
+    fillColor: '#00e5ff',
+    fillOpacity: 0.07,
+    weight: 1,
+  }).addTo(map);
+
+  marker = L.marker([lat, lon], { icon: pulseIcon })
+    .addTo(map)
+    .bindPopup(`<strong style="color:#00e5ff">You are here</strong><br>${lat.toFixed(5)}, ${lon.toFixed(5)}`)
+    .openPopup();
+}
+
+/* ── Success callback ── */
+function onSuccess(pos) {
+  const { latitude: lat, longitude: lon, accuracy } = pos.coords;
+  updateStats(pos);
+  placeMarker(lat, lon, accuracy);
+  showToast('Location acquired!', 'success', 'fa-check-circle');
+}
+
+/* ── Error callback ── */
+function onError(err) {
+  mapLoading.classList.add('hidden');
+  const msgs = {
+    1: 'Permission denied. Please allow location access.',
+    2: 'Position unavailable. Check your GPS or network.',
+    3: 'Request timed out. Try again.',
+  };
+  showToast(msgs[err.code] || 'Unknown error.', 'error', 'fa-circle-xmark');
+}
+
+/* ── Geo options ── */
+const geoOpts = { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 };
+
+/* ── LOCATE BUTTON ── */
+locateBtn.addEventListener('click', () => {
+  if (!navigator.geolocation) {
+    showToast('Geolocation not supported by your browser.', 'error', 'fa-circle-xmark');
+    return;
+  }
+  mapLoading.classList.remove('hidden');
+  navigator.geolocation.getCurrentPosition(onSuccess, onError, geoOpts);
+});
+
+/* ── LIVE WATCH BUTTON ── */
+watchBtn.addEventListener('click', () => {
+  if (!navigator.geolocation) {
+    showToast('Geolocation not supported.', 'error', 'fa-circle-xmark');
+    return;
+  }
+  if (watchId !== null) {
+    navigator.geolocation.clearWatch(watchId);
+    watchId = null;
+    watchBtn.innerHTML = '<i class="fas fa-satellite-dish"></i> Start Live Tracking';
+    watchBtn.classList.remove('active');
+    showToast('Live tracking stopped.', 'info', 'fa-satellite-dish');
+  } else {
+    mapLoading.classList.remove('hidden');
+    watchId = navigator.geolocation.watchPosition(onSuccess, onError, geoOpts);
+    watchBtn.innerHTML = '<i class="fas fa-stop-circle"></i> Stop Live Tracking';
+    watchBtn.classList.add('active');
+    showToast('Live tracking started!', 'success', 'fa-satellite-dish');
+  }
+});
+
+/* ── SHARE BUTTON ── */
+shareBtn.addEventListener('click', () => {
+  if (!currentLatLng) return;
+  const [lat, lon] = currentLatLng;
+  const url = `https://www.google.com/maps?q=${lat},${lon}`;
+  navigator.clipboard.writeText(url)
+    .then(() => showToast('Location link copied to clipboard!', 'success', 'fa-copy'))
+    .catch(() => {
+      prompt('Copy this link:', url);
+    });
+});
+
+/* ── RESET BUTTON ── */
+resetBtn.addEventListener('click', () => {
+  if (watchId !== null) {
+    navigator.geolocation.clearWatch(watchId);
+    watchId = null;
+    watchBtn.innerHTML = '<i class="fas fa-satellite-dish"></i> Start Live Tracking';
+    watchBtn.classList.remove('active');
+  }
+  currentLatLng = null;
+  shareBtn.disabled = true;
+  statLat.textContent = statLon.textContent = statAcc.textContent = statAlt.textContent = statTime.textContent = '—';
+  statLat.classList.add('muted');
+  statLon.classList.add('muted');
+  statAcc.classList.add('muted');
+  statTime.classList.add('muted');
+  accBar.style.width = '0%';
+  historyList.innerHTML = '<div class="empty-history">No history yet. Locate to begin.</div>';
+  if (marker)        { marker.remove(); marker = null; }
+  if (accuracyCircle){ accuracyCircle.remove(); accuracyCircle = null; }
+  showToast('Reset complete.', 'info', 'fa-rotate-left');
+});
+
+/* ── MAP CONTROLS ── */
+zoomInBtn.addEventListener('click',   () => map && map.setZoom(map.getZoom() + 1));
+zoomOutBtn.addEventListener('click',  () => map && map.setZoom(map.getZoom() - 1));
+recenterBtn.addEventListener('click', () => { if (map && currentLatLng) map.setView(currentLatLng, 15); });
+
+/* ── TOAST ── */
+let toastTimer = null;
+
+function showToast(msg, type = 'success', icon = 'fa-check-circle') {
+  const toast = document.getElementById('toast');
+  document.getElementById('toastMsg').textContent = msg;
+  document.getElementById('toastIcon').className = `fas ${icon}`;
+  toast.className = `show ${type}`;
+
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toast.classList.remove('show'); }, 3500);
+}
+</script>
+</body>
+</html>
